@@ -1,0 +1,1010 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Ewidencja Nadgodzin</title>
+<!-- Firebase SDK -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Segoe UI',Tahoma,sans-serif;background:#f4f5f7;font-size:11px;color:#1a2535;}
+input,select,button,textarea{font-family:inherit;font-size:11px;}
+::-webkit-scrollbar{height:5px;width:5px;}
+::-webkit-scrollbar-thumb{background:#ccc;border-radius:3px;}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:900;}
+.modal{background:#fff;border-radius:10px;padding:26px;box-shadow:0 8px 32px rgba(0,0,0,.22);max-height:92vh;overflow-y:auto;}
+.spinner{display:inline-block;width:18px;height:18px;border:3px solid #dde1e7;border-top-color:#1a2535;border-radius:50%;animation:spin .7s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.toast{position:fixed;bottom:24px;right:24px;padding:10px 18px;border-radius:7px;font-size:12px;font-weight:600;z-index:9999;box-shadow:0 4px 16px rgba(0,0,0,.18);transition:opacity .3s;}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// ═══════════════════════════════════════════════════════════
+// FIREBASE CONFIG
+// ═══════════════════════════════════════════════════════════
+const firebaseConfig = {
+  apiKey: "AIzaSyCfGy42xLmBnbpWqwTI3z5RBDxz9_5WIuo",
+  authDomain: "nadgodziny-4f742.firebaseapp.com",
+  projectId: "nadgodziny-4f742",
+  storageBucket: "nadgodziny-4f742.firebasestorage.app",
+  messagingSenderId: "396957661023",
+  appId: "1:396957661023:web:b88ec79ef0a547437328ea"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+// ═══════════════════════════════════════════════════════════
+// CONSTANTS
+// ═══════════════════════════════════════════════════════════
+const HEAD="#1a2535",ACC="#d4a017",MUT="#7a8494",BD="#dde1e7",W="#fff",BG="#f4f5f7";
+const SVGNS="http://www.w3.org/2000/svg";
+
+const DEFAULT_EMPLOYEES=[
+  {id:"2015P8070",im:"Sebastian", naz:"Kuduk",          mgr:"Krzysztof Fornal",typ:"Salaried",wiek:35,nac:"POL",nino:"90101208616",tyt:"KIEROWNIK ZMIANY MAGAZYNU"},
+  {id:"2015P7019",im:"Jakub",     naz:"Chlebowicz",     mgr:"Sebastian Kuduk", typ:"Hourly",  wiek:33,nac:"POL",nino:"92101708158",tyt:"LIDER ZMIANY MAGAZYNU"},
+  {id:"2017P7053",im:"Zenon",     naz:"Golabek",        mgr:"Sebastian Kuduk", typ:"Hourly",  wiek:59,nac:"POL",nino:"67010312574",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"2019P7007",im:"Kamil",     naz:"Faltyn",         mgr:"Sebastian Kuduk", typ:"Hourly",  wiek:35,nac:"POL",nino:"90082512090",tyt:"LIDER ZMIANY MAGAZYNU"},
+  {id:"2011P7177",im:"Artur",     naz:"Przystarz",      mgr:"Sebastian Kuduk", typ:"Hourly",  wiek:42,nac:"POL",nino:"83042908914",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21020584", im:"Dawid",     naz:"Balut",          mgr:"Sebastian Kuduk", typ:"Hourly",  wiek:31,nac:"POL",nino:"94091607570",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21026504", im:"Krzysztof", naz:"Kocjan",         mgr:"Sebastian Kuduk", typ:"Hourly",  wiek:26,nac:"POL",nino:"99102903230",tyt:"LIDER ZMIANY MAGAZYNU"},
+  {id:"21042837", im:"Damian",    naz:"Rusin",          mgr:"Sebastian Kuduk", typ:"Hourly",  wiek:26,nac:"POL",nino:"221208979",  tyt:"LIDER ZMIANY MAGAZYNU"},
+  {id:"21120672", im:"Piotr",     naz:"Szczepanowski",  mgr:"Sebastian Kuduk", typ:"Hourly",  wiek:38,nac:"POL",nino:"87082702954",tyt:"LIDER ZMIANY MAGAZYNU"},
+  {id:"21149328", im:"Maciej",    naz:"Piwowarczyk",    mgr:"Sebastian Kuduk", typ:"Hourly",  wiek:41,nac:"POL",nino:"85011407316",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21170708", im:"Pawel",     naz:"Puzio",          mgr:"Sebastian Kuduk", typ:"Hourly",  wiek:24,nac:"POL",nino:"2220504094", tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21199512", im:"Marcin",    naz:"Regula",         mgr:"Sebastian Kuduk", typ:"Hourly",  wiek:25,nac:"POL",nino:"311000597",  tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21216443", im:"Paulina",   naz:"Mikutel",        mgr:"Sebastian Kuduk", typ:"Hourly",  wiek:25,nac:"POL",nino:"270207141",  tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"202511991",im:"Nikita",    naz:"Borysenko",      mgr:"Sebastian Kuduk", typ:"Hourly",  wiek:19,nac:"UKR",nino:"7222510133", tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"2016P8005",im:"Bartosz",   naz:"Borycki",        mgr:"Krzysztof Fornal",typ:"Salaried",wiek:37,nac:"POL",nino:"88100907315",tyt:"KIEROWNIK ZMIANY MAGAZYNU"},
+  {id:"2014P7107",im:"Michal",    naz:"Kowcz",          mgr:"Bartosz Borycki", typ:"Hourly",  wiek:45,nac:"POL",nino:"80092908796",tyt:"LIDER ZMIANY MAGAZYNU"},
+  {id:"21009610", im:"Serhii",    naz:"Terentenko",     mgr:"Bartosz Borycki", typ:"Hourly",  wiek:33,nac:"UKR",nino:"92053014370",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21029741", im:"Artur",     naz:"Opieka",         mgr:"Bartosz Borycki", typ:"Hourly",  wiek:38,nac:"POL",nino:"87082104831",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21040801", im:"Grzegorz",  naz:"Szymkow",        mgr:"Bartosz Borycki", typ:"Hourly",  wiek:26,nac:"POL",nino:"99071206772",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21148157", im:"Oleksii",   naz:"Pidvolotskyi",   mgr:"Bartosz Borycki", typ:"Hourly",  wiek:38,nac:"UKR",nino:"87100218214",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21149080", im:"Valerii",   naz:"Ostepan",        mgr:"Bartosz Borycki", typ:"Hourly",  wiek:51,nac:"UKR",nino:"74041517818",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21149081", im:"Volodymyr", naz:"Bilokrynytskyi", mgr:"Bartosz Borycki", typ:"Hourly",  wiek:45,nac:"UKR",nino:"80091020839",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"2016P7063",im:"Tadeusz",   naz:"Horwat",         mgr:"Krzysztof Fornal",typ:"Salaried",wiek:28,nac:"POL",nino:"97121308393",tyt:"KIEROWNIK ZMIANY MAGAZYNU"},
+  {id:"2015P7117",im:"Robert",    naz:"Krzyzanowski",   mgr:"Tadeusz Horwat",  typ:"Hourly",  wiek:62,nac:"POL",nino:"64022609799",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"2016P7021",im:"Krzysztof", naz:"Chylak",         mgr:"Tadeusz Horwat",  typ:"Hourly",  wiek:49,nac:"POL",nino:"76082308017",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21035676", im:"Andrii",    naz:"Rudeichuk",      mgr:"Tadeusz Horwat",  typ:"Hourly",  wiek:31,nac:"UKR",nino:"94052813431",tyt:"LIDER ZMIANY MAGAZYNU"},
+  {id:"21101921", im:"Anatolii",  naz:"Khodanych",      mgr:"Tadeusz Horwat",  typ:"Hourly",  wiek:38,nac:"UKR",nino:"87060921830",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21124940", im:"Denys",     naz:"Burdun",         mgr:"Tadeusz Horwat",  typ:"Hourly",  wiek:35,nac:"UKR",nino:"90112816039",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21166611", im:"Maksym",    naz:"Oriekhov",       mgr:"Tadeusz Horwat",  typ:"Hourly",  wiek:28,nac:"UKR",nino:"97052612697",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"202612345",im:"Oleh",      naz:"Pohribnyi",      mgr:"Tadeusz Horwat",  typ:"Hourly",  wiek:25,nac:"UKR",nino:"231413651",  tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"2015P8075",im:"Szymon",    naz:"Malecki",        mgr:"Krzysztof Fornal",typ:"Salaried",wiek:31,nac:"POL",nino:"94072103271",tyt:"KIEROWNIK ZMIANY MAGAZYNU"},
+  {id:"2017P7186",im:"Marian",    naz:"Rudko",          mgr:"Szymon Malecki",  typ:"Hourly",  wiek:58,nac:"POL",nino:"67080604472",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"2017P7020",im:"Mateusz",   naz:"Chmielewski",    mgr:"Szymon Malecki",  typ:"Hourly",  wiek:31,nac:"POL",nino:"95020906113",tyt:"LIDER ZMIANY MAGAZYNU"},
+  {id:"2017P7155",im:"Tomasz",    naz:"Oslak",          mgr:"Szymon Malecki",  typ:"Hourly",  wiek:29,nac:"POL",nino:"97021603518",tyt:"LIDER ZMIANY MAGAZYNU"},
+  {id:"21029365", im:"Sebastian", naz:"Zazulak",        mgr:"Szymon Malecki",  typ:"Hourly",  wiek:46,nac:"POL",nino:"79101512237",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21091567", im:"Oskar",     naz:"Raf",            mgr:"Szymon Malecki",  typ:"Hourly",  wiek:28,nac:"POL",nino:"98020206979",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21166614", im:"Mykyta",    naz:"Slesarenko",     mgr:"Szymon Malecki",  typ:"Hourly",  wiek:21,nac:"UKR",nino:"5222514515", tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+  {id:"21213697", im:"Artur",     naz:"Kovalenko",      mgr:"Szymon Malecki",  typ:"Hourly",  wiek:27,nac:"UKR",nino:"98112612976",tyt:"MAG/OP. WOZKA WIDLOWEGO"},
+];
+
+const CODES=[
+  {code:"AB",label:"Absencje",color:"#c0392b"},
+  {code:"PW",label:"Produkcja Weekend",color:"#2980b9"},
+  {code:"OW",label:"Opoznienia Wysylek",color:"#d35400"},
+  {code:"OP",label:"Opoznienia Produkcji",color:"#8e44ad"},
+  {code:"IN",label:"Inne",color:"#27ae60"},
+];
+const MONTHS=["Styczen","Luty","Marzec","Kwiecien","Maj","Czerwiec","Lipiec","Sierpien","Wrzesien","Pazdziernik","Listopad","Grudzien"];
+const DS=["Nd","Pn","Wt","Sr","Cz","Pt","Sb"];
+
+// ═══════════════════════════════════════════════════════════
+// APP STATE
+// ═══════════════════════════════════════════════════════════
+var APP = {
+  tab:"cal",
+  year: new Date().getFullYear(),
+  month: new Date().getMonth(),
+  sumYear: new Date().getFullYear(),
+  sumMonth: new Date().getMonth(),
+  mgr:"all",
+  employees: [],
+  overtime: {},      // keyed: empId_year_month_day
+  tgtInd: {},        // keyed: year-month
+  tgtSal: {},
+  modal: null,
+  search: "",
+  isAdmin: false,
+  loading: true,
+  syncing: false,
+};
+
+// ═══════════════════════════════════════════════════════════
+// FIREBASE LAYER
+// ═══════════════════════════════════════════════════════════
+function fbSaveOT(key, val) {
+  if (val) {
+    db.collection("overtime").doc(key).set(val).catch(function(e){toast("Blad zapisu: "+e.message,"#c0392b");});
+  } else {
+    db.collection("overtime").doc(key).delete().catch(function(e){toast("Blad usuwania: "+e.message,"#c0392b");});
+  }
+}
+
+function fbSaveEmployees(employees) {
+  APP.syncing = true; render();
+  var batch = db.batch();
+  // Save as single document for simplicity
+  db.collection("config").doc("employees").set({list: employees})
+    .then(function(){ APP.syncing=false; toast("Baza pracownikow zapisana","#27ae60"); render(); })
+    .catch(function(e){ APP.syncing=false; toast("Blad zapisu: "+e.message,"#c0392b"); render(); });
+}
+
+function fbSaveTargets(tgtInd, tgtSal) {
+  APP.syncing = true; render();
+  db.collection("config").doc("targets").set({ind: tgtInd, sal: tgtSal})
+    .then(function(){ APP.syncing=false; toast("Targety zapisane w Firebase","#27ae60"); render(); })
+    .catch(function(e){ APP.syncing=false; toast("Blad zapisu: "+e.message,"#c0392b"); render(); });
+}
+
+function loadAll(callback) {
+  var loaded = {emp:false, tgt:false, ot:false};
+  function check(){ if(loaded.emp && loaded.tgt && loaded.ot) callback(); }
+
+  // Employees
+  db.collection("config").doc("employees").get().then(function(doc){
+    if (doc.exists && doc.data().list && doc.data().list.length > 0) {
+      APP.employees = doc.data().list;
+    } else {
+      APP.employees = DEFAULT_EMPLOYEES.map(function(e){return Object.assign({},e);});
+      // First run — seed employees
+      db.collection("config").doc("employees").set({list: APP.employees});
+    }
+    loaded.emp = true; check();
+  }).catch(function(){ APP.employees = DEFAULT_EMPLOYEES.map(function(e){return Object.assign({},e);}); loaded.emp=true; check(); });
+
+  // Targets
+  db.collection("config").doc("targets").get().then(function(doc){
+    if (doc.exists) {
+      APP.tgtInd = doc.data().ind || {};
+      APP.tgtSal = doc.data().sal || {};
+    } else {
+      APP.tgtInd = {"2025-0":144,"2025-1":156,"2025-2":120,"2025-3":96,"2025-4":102,"2025-5":132,"2025-6":48,"2025-7":86,"2025-8":250,"2025-9":400,"2025-10":400,"2025-11":300};
+      APP.tgtSal = {"2025-0":24,"2025-1":32,"2025-2":32,"2025-3":24,"2025-4":24,"2025-5":32,"2025-6":16,"2025-7":16,"2025-8":60,"2025-9":60,"2025-10":60,"2025-11":112};
+      db.collection("config").doc("targets").set({ind:APP.tgtInd, sal:APP.tgtSal});
+    }
+    loaded.tgt = true; check();
+  }).catch(function(){ loaded.tgt=true; check(); });
+
+  // Overtime — listen in real-time
+  db.collection("overtime").onSnapshot(function(snap){
+    snap.docChanges().forEach(function(change){
+      if (change.type === "added" || change.type === "modified") {
+        APP.overtime[change.doc.id] = change.doc.data();
+      } else if (change.type === "removed") {
+        delete APP.overtime[change.doc.id];
+      }
+    });
+    if (!loaded.ot) { loaded.ot=true; check(); }
+    else { render(); }
+  }, function(err){ loaded.ot=true; check(); });
+}
+
+// ═══════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════
+var dim=function(y,m){return new Date(y,m+1,0).getDate();};
+var dow=function(y,m,d){return new Date(y,m,d).getDay();};
+var isWE=function(y,m,d){var w=dow(y,m,d);return w===0||w===6;};
+var cco=function(c){var f=CODES.filter(function(x){return x.code===c;});return f.length?f[0].color:MUT;};
+var parseDate=function(s){if(!s||s.trim()==="bezterminowo")return null;var d=new Date(s);return isNaN(d.getTime())?null:d;};
+var daysUntil=function(d){if(!d)return null;return Math.floor((d-new Date())/(1000*60*60*24));};
+var contractBg=function(s){if(!s||s.trim()==="bezterminowo")return null;var d=parseDate(s);if(!d)return null;var days=daysUntil(d);return(days<0||days<=90)?"#f8d7da":null;};
+var udtBg=function(s){if(!s||s.trim()==="")return"#f8d7da";var d=parseDate(s);if(!d)return"#f8d7da";var days=daysUntil(d);if(days<0||days<=90)return"#f8d7da";if(days<=365)return"#fff3cd";return"#d5f0e0";};
+var getOT=function(id,y,m,d){return APP.overtime[id+"_"+y+"_"+m+"_"+d];};
+var setOT=function(id,y,m,d,val){
+  var k=id+"_"+y+"_"+m+"_"+d;
+  if(val) APP.overtime[k]=val; else delete APP.overtime[k];
+  fbSaveOT(k,val);
+  render();
+};
+var getTgtInd=function(y,m){return APP.tgtInd[y+"-"+m]||0;};
+var getTgtSal=function(y,m){return APP.tgtSal[y+"-"+m]||0;};
+
+// ═══════════════════════════════════════════════════════════
+// DOM HELPERS
+// ═══════════════════════════════════════════════════════════
+function el(tag,attrs){
+  var e=document.createElement(tag);
+  if(attrs){
+    Object.keys(attrs).forEach(function(k){
+      var v=attrs[k];
+      if(v===null||v===undefined||v===false)return;
+      if(k==="style"&&typeof v==="object"){Object.assign(e.style,v);}
+      else if(k.indexOf("on")===0){e.addEventListener(k.slice(2).toLowerCase(),v);}
+      else if(k==="className"){e.className=v;}
+      else{e.setAttribute(k,v);}
+    });
+  }
+  for(var i=2;i<arguments.length;i++){
+    var c=arguments[i];
+    if(c===null||c===undefined||c===false)continue;
+    if(Array.isArray(c)){c.forEach(function(x){if(x!==null&&x!==undefined&&x!==false)e.appendChild(typeof x==="string"||typeof x==="number"?document.createTextNode(String(x)):x);});}
+    else{e.appendChild(typeof c==="string"||typeof c==="number"?document.createTextNode(String(c)):c);}
+  }
+  return e;
+}
+function sv(tag,attrs){
+  var e=document.createElementNS(SVGNS,tag);
+  if(attrs)Object.keys(attrs).forEach(function(k){var v=attrs[k];if(v!==null&&v!==undefined)e.setAttribute(k,v);});
+  for(var i=2;i<arguments.length;i++){var c=arguments[i];if(c!==null&&c!==undefined){if(typeof c==="string"||typeof c==="number")e.textContent+=String(c);else e.appendChild(c);}}
+  return e;
+}
+function badge(text,color){return el("span",{style:{padding:"2px 6px",background:color+"22",border:"1px solid "+color+"55",borderRadius:"3px",fontSize:"9px",fontWeight:700,color:color}},text);}
+function kpi(label,value,sub,color,bl){
+  return el("div",{style:{padding:"12px 14px",background:W,border:"1px solid "+BD,borderLeft:"4px solid "+(bl||BD),borderRadius:"6px",flex:1,minWidth:"115px"}},
+    el("div",{style:{fontSize:"9px",color:MUT,textTransform:"uppercase",letterSpacing:"1px",marginBottom:"3px"}},label),
+    el("div",{style:{fontSize:"22px",fontWeight:800,color:color||HEAD,lineHeight:1}},value),
+    sub?el("div",{style:{fontSize:"10px",color:MUT,marginTop:"2px"}},sub):null);
+}
+function secLabel(text,color){
+  return el("div",{style:{marginBottom:"6px",marginTop:"8px",fontSize:"10px",fontWeight:700,color:color,textTransform:"uppercase",letterSpacing:"1.4px",display:"flex",alignItems:"center",gap:"6px"}},
+    el("span",{style:{width:"14px",height:"3px",background:color,borderRadius:"2px",display:"inline-block"}}),text);
+}
+function navBtn(label,fn){return el("button",{style:{padding:"5px 12px",border:"1px solid "+BD,background:W,borderRadius:"5px",cursor:"pointer",fontSize:"16px"},onClick:fn},label);}
+function toast(msg,color){
+  var t=document.createElement("div");
+  t.className="toast";
+  t.style.background=color||HEAD; t.style.color="#fff";
+  t.textContent=msg;
+  document.body.appendChild(t);
+  setTimeout(function(){t.style.opacity="0";setTimeout(function(){t.remove();},300);},2500);
+}
+
+// ═══════════════════════════════════════════════════════════
+// XLSX PARSER (no external library needed)
+// ═══════════════════════════════════════════════════════════
+function parseXlsxTargets(file,cb){
+  var r=new FileReader();
+  r.onerror=function(){cb("Blad odczytu");};
+  r.onload=function(ev){
+    parseZip(new Uint8Array(ev.target.result),function(err,files){
+      if(err){cb(err);return;}
+      try{
+        var ss=[];
+        var ssX=files["xl/sharedStrings.xml"]||"";
+        (ssX.match(/<si>[\s\S]*?<\/si>/g)||[]).forEach(function(si){
+          ss.push((si.match(/<t[^>]*>([^<]*)<\/t>/g)||[]).map(function(t){return t.replace(/<[^>]+>/g,"");}).join(""));
+        });
+        var shX=files["xl/worksheets/sheet1.xml"]||"";
+        if(!shX)Object.keys(files).forEach(function(k){if(!shX&&k.indexOf("xl/worksheets/")===0)shX=files[k];});
+        if(!shX){cb("Nie znaleziono arkusza");return;}
+        var rows=(shX.match(/<row[\s\S]*?<\/row>/g)||[]).map(function(row){
+          return(row.match(/<c[\s\S]*?<\/c>/g)||[]).map(function(cell){
+            var t=(cell.match(/t="([^"]*)"/)|| [])[1];
+            // inlineStr: <is><t>value</t></is>
+            if(t==="inlineStr"){
+              var m=cell.match(/<t[^>]*>([^<]*)<\/t>/);
+              return m?m[1]:"";
+            }
+            var v=(cell.match(/<v>([^<]*)<\/v>/)||[])[1]||"";
+            return t==="s"?(ss[parseInt(v)]||v):v;
+          });
+        });
+        cb(null,rows);
+      }catch(e){cb("Blad parsowania: "+e.message);}
+    });
+  };
+  r.readAsArrayBuffer(file);
+}
+
+// ZIP parser with deflate support via DecompressionStream
+function parseZip(u8,cb){
+  var entries=[];
+  var pos=0;
+  // collect all local file headers
+  while(pos<u8.length-30){
+    if(u8[pos]===0x50&&u8[pos+1]===0x4B&&u8[pos+2]===0x03&&u8[pos+3]===0x04){
+      var method=u8[pos+8]|(u8[pos+9]<<8);
+      var compSz=(u8[pos+18])|(u8[pos+19]<<8)|(u8[pos+20]<<16)|(u8[pos+21]<<24);
+      var uncompSz=(u8[pos+22])|(u8[pos+23]<<8)|(u8[pos+24]<<16)|(u8[pos+25]<<24);
+      var fnL=u8[pos+26]|(u8[pos+27]<<8);
+      var exL=u8[pos+28]|(u8[pos+29]<<8);
+      var fname="";
+      for(var i=0;i<fnL;i++)fname+=String.fromCharCode(u8[pos+30+i]);
+      var ds=pos+30+fnL+exL;
+      var compData=u8.slice(ds,ds+compSz);
+      entries.push({name:fname,method:method,data:compData,size:uncompSz});
+      pos=ds+compSz;
+    } else pos++;
+  }
+
+  // decompress all entries
+  var files={};
+  var pending=entries.length;
+  if(!pending){cb(null,files);return;}
+
+  function done(){
+    pending--;
+    if(pending===0)cb(null,files);
+  }
+
+  entries.forEach(function(entry){
+    if(entry.method===0){
+      // stored - no compression
+      var s="";
+      for(var i=0;i<entry.data.length;i++)s+=String.fromCharCode(entry.data[i]);
+      files[entry.name]=s;
+      done();
+    } else if(entry.method===8){
+      // deflate - use DecompressionStream
+      if(typeof DecompressionStream==="undefined"){
+        // fallback: try pako if available, else error
+        cb("Przeglądarka nie obsługuje DecompressionStream. Uzyj Chrome/Firefox/Edge (2022+).");
+        return;
+      }
+      var ds2=new DecompressionStream("deflate-raw");
+      var writer=ds2.writable.getWriter();
+      var reader=ds2.readable.getReader();
+      var chunks=[];
+      reader.read().then(function pump(result){
+        if(result.done){
+          var total=0;
+          chunks.forEach(function(c){total+=c.length;});
+          var merged=new Uint8Array(total);
+          var off=0;
+          chunks.forEach(function(c){merged.set(c,off);off+=c.length;});
+          var s="";
+          for(var i=0;i<merged.length;i++)s+=String.fromCharCode(merged[i]);
+          files[entry.name]=s;
+          done();
+          return;
+        }
+        chunks.push(result.value);
+        return reader.read().then(pump);
+      }).catch(function(e){
+        // if decompression fails for this entry, just skip it
+        done();
+      });
+      writer.write(entry.data).then(function(){writer.close();}).catch(function(){writer.close();});
+    } else {
+      // unsupported method - skip
+      done();
+    }
+  });
+}
+
+function excelDateToISO(val){
+  // Convert Excel serial number or various date strings to YYYY-MM-DD
+  var s=String(val).trim();
+  if(!s)return"";
+  // Already ISO format YYYY-MM-DD
+  if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;
+  // DD.MM.YYYY or DD/MM/YYYY
+  var dm=s.match(/^(\d{1,2})[./](\d{1,2})[./](\d{4})$/);
+  if(dm)return dm[3]+"-"+dm[2].padStart(2,"0")+"-"+dm[1].padStart(2,"0");
+  // Excel serial number (e.g. 47401)
+  var n=parseFloat(s);
+  if(!isNaN(n)&&n>1000){
+    var d=new Date(Math.round((n-25569)*86400000));
+    var y=d.getUTCFullYear(),mo=d.getUTCMonth()+1,day=d.getUTCDate();
+    return y+"-"+String(mo).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+  }
+  return s;
+}
+
+function parseXlsxEmployees(file,cb){
+  parseXlsxTargets(file,function(err,rows){
+    if(err){cb(err);return;}
+    var emps=[];
+    rows.forEach(function(row,idx){
+      if(idx===0)return; // skip header
+      if(row.length<3)return;
+      var id=String(row[0]).trim();
+      var im=String(row[1]).trim();
+      var naz=String(row[2]).trim();
+      if(!id||!im||!naz)return;
+      var umowaRaw=String(row[8]||"").trim();
+      var umowa=umowaRaw.toLowerCase()==="bezterminowo"||umowaRaw===""?"bezterminowo":excelDateToISO(umowaRaw);
+      emps.push({
+        id:id, im:im, naz:naz,
+        mgr:String(row[3]||"").trim(),
+        tyt:String(row[4]||"").trim(),
+        typ:String(row[5]||"Hourly").trim()||"Hourly",
+        wiek:parseInt(row[6])||0,
+        nac:String(row[7]||"POL").trim()||"POL",
+        umowa:umowa,
+        udt:excelDateToISO(String(row[9]||"").trim())
+      });
+    });
+    cb(null,emps);
+  });
+}
+
+function processTargetRows(rows){
+  var mMap={styczen:0,january:0,jan:0,luty:1,february:1,feb:1,marzec:2,march:2,mar:2,kwiecien:3,april:3,apr:3,maj:4,may:4,czerwiec:5,june:5,jun:5,lipiec:6,july:6,jul:6,sierpien:7,august:7,aug:7,wrzesien:8,september:8,sep:8,pazdziernik:9,october:9,oct:9,listopad:10,november:10,nov:10,grudzien:11,december:11,dec:11};
+  var newInd={},newSal={},count=0,yr=new Date().getFullYear();
+  rows.forEach(function(row){
+    if(row.length<3)return;
+    var raw=String(row[0]).trim();
+    var rawL=raw.toLowerCase().replace(/[^a-z0-9]/g,"");
+    var ind=parseFloat(String(row[1]).replace(",","."));
+    var sal=parseFloat(String(row[2]).replace(",","."));
+    if(isNaN(ind)||isNaN(sal))return;
+    var mi=-1,y2=yr;
+    var serial=parseFloat(raw);
+    if(!isNaN(serial)&&serial>100){var d=new Date(Math.round((serial-25569)*86400000));y2=d.getFullYear();mi=d.getMonth();}
+    if(mi<0&&mMap[rawL]!==undefined)mi=mMap[rawL];
+    if(mi<0){var m1=raw.match(/(\d{4})[-/.](\d{1,2})/);var m2=raw.match(/(\d{1,2})[-/.](\d{4})/);if(m1){y2=parseInt(m1[1]);mi=parseInt(m1[2])-1;}else if(m2){mi=parseInt(m2[1])-1;y2=parseInt(m2[2]);}}
+    if(mi<0){var n=parseInt(raw);if(!isNaN(n)&&n>=1&&n<=12)mi=n-1;}
+    if(mi>=0&&mi<=11){var k=y2+"-"+mi;newInd[k]=ind;newSal[k]=sal;count++;}
+  });
+  return{ind:newInd,sal:newSal,count:count};
+}
+
+// ═══════════════════════════════════════════════════════════
+// CHARTS
+// ═══════════════════════════════════════════════════════════
+function barChart(dayData,dTgt){
+  var W2=700,H=200,PL=36,PR=12,PT=8,PB=22;
+  var cw=W2-PL-PR,ch=H-PT-PB,n=dayData.length;
+  var maxV=dTgt*1.3; dayData.forEach(function(d){if(d.total>maxV)maxV=d.total;}); if(maxV<1)maxV=1;
+  var bSpace=cw/n,bw=Math.max(4,bSpace*0.65);
+  var s=sv("svg",{viewBox:"0 0 "+W2+" "+H,style:"width:100%;height:"+H+"px"});
+  [0,0.25,0.5,0.75,1].forEach(function(f){
+    var y=PT+ch*(1-f);
+    s.appendChild(sv("line",{x1:PL,x2:PL+cw,y1:y,y2:y,stroke:"#e8eaed","stroke-width":1}));
+    var t=sv("text",{x:PL-4,y:y+3.5,"text-anchor":"end","font-size":9,fill:MUT}); t.textContent=Math.round(maxV*f); s.appendChild(t);
+  });
+  dayData.forEach(function(d,i){
+    var x=PL+i*bSpace+(bSpace-bw)/2,stackY=PT+ch;
+    CODES.forEach(function(c){
+      var v=d[c.code]||0; if(!v)return;
+      var bh=Math.max(1,v/maxV*ch); stackY-=bh;
+      s.appendChild(sv("rect",{x:x,y:stackY,width:bw,height:bh,fill:c.color,rx:1}));
+    });
+    if(i===0||(d.day%5===0)){var t=sv("text",{x:x+bw/2,y:PT+ch+14,"text-anchor":"middle","font-size":9,fill:MUT});t.textContent=d.day;s.appendChild(t);}
+  });
+  var ty=PT+ch*(1-dTgt/maxV);
+  s.appendChild(sv("line",{x1:PL,x2:PL+cw,y1:ty,y2:ty,stroke:ACC,"stroke-width":2,"stroke-dasharray":"6,4"}));
+  var leg=el("div",{style:{display:"flex",gap:"12px",flexWrap:"wrap",marginTop:"8px",fontSize:"10px",alignItems:"center"}});
+  CODES.forEach(function(c){leg.appendChild(el("div",{style:{display:"flex",alignItems:"center",gap:"4px"}},el("span",{style:{width:"10px",height:"10px",borderRadius:"2px",background:c.color,display:"inline-block"}}),el("b",null,c.code)," ",c.label));});
+  var tli=el("div",{style:{display:"flex",alignItems:"center",gap:"4px",marginLeft:"auto"}});
+  tli.innerHTML='<svg width="22" height="10"><line x1="0" y1="5" x2="22" y2="5" stroke="'+ACC+'" stroke-width="2" stroke-dasharray="5,3"/></svg>&nbsp;Target dzienny';
+  leg.appendChild(tli);
+  return el("div",null,s,leg);
+}
+
+function lineChart(cumData){
+  var W2=700,H=170,PL=36,PR=12,PT=8,PB=22;
+  var cw=W2-PL-PR,ch=H-PT-PB,n=cumData.length;
+  if(!n)return el("div",null,"Brak danych");
+  var maxV=1; cumData.forEach(function(d){if(d.actual>maxV)maxV=d.actual;if(d.target>maxV)maxV=d.target;});
+  var s=sv("svg",{viewBox:"0 0 "+W2+" "+H,style:"width:100%;height:"+H+"px"});
+  [0,0.5,1].forEach(function(f){
+    var y=PT+ch*(1-f);
+    s.appendChild(sv("line",{x1:PL,x2:PL+cw,y1:y,y2:y,stroke:"#e8eaed","stroke-width":1}));
+    var t=sv("text",{x:PL-4,y:y+3.5,"text-anchor":"end","font-size":9,fill:MUT}); t.textContent=Math.round(maxV*f); s.appendChild(t);
+  });
+  function polyline(data,key,color,dash){
+    if(n<2)return;
+    var pts=data.map(function(d,i){return(PL+i/(n-1)*cw)+","+(PT+ch*(1-d[key]/maxV));}).join(" ");
+    var pl=sv("polyline",{points:pts,fill:"none",stroke:color,"stroke-width":2.5});
+    if(dash)pl.setAttribute("stroke-dasharray",dash);
+    s.appendChild(pl);
+    if(!dash){
+      var area=sv("polygon",{points:PL+","+(PT+ch)+" "+pts+" "+(PL+(n-1)/(n-1)*cw)+","+(PT+ch),fill:color,opacity:0.08});
+      s.appendChild(area);
+    }
+  }
+  polyline(cumData,"target",ACC,"6,3");
+  polyline(cumData,"actual",HEAD);
+  cumData.forEach(function(d,i){
+    if(i===0||d.day%5===0){var t=sv("text",{x:PL+i/(n-1||1)*cw,y:PT+ch+14,"text-anchor":"middle","font-size":9,fill:MUT});t.textContent=d.day;s.appendChild(t);}
+  });
+  var leg=el("div",{style:{display:"flex",gap:"14px",marginTop:"8px",fontSize:"10px",alignItems:"center"}});
+  leg.innerHTML='<div style="display:flex;align-items:center;gap:4px"><svg width="20" height="10"><line x1="0" y1="5" x2="20" y2="5" stroke="'+HEAD+'" stroke-width="2.5"/></svg>Suma nadgodzin</div><div style="display:flex;align-items:center;gap:4px"><svg width="20" height="10"><line x1="0" y1="5" x2="20" y2="5" stroke="'+ACC+'" stroke-width="2" stroke-dasharray="6,3"/></svg>Target narastajaco</div>';
+  return el("div",null,s,leg);
+}
+
+// ═══════════════════════════════════════════════════════════
+// MODALS
+// ═══════════════════════════════════════════════════════════
+function pinModal(){
+  var inp=el("input",{type:"password",maxlength:"4",autocomplete:"off",style:{width:"100%",padding:"10px",border:"2px solid "+BD,borderRadius:"6px",fontSize:"24px",textAlign:"center",letterSpacing:"10px",outline:"none",boxSizing:"border-box"}});
+  var errDiv=el("div",{style:{color:"#c0392b",fontSize:"11px",marginTop:"4px",minHeight:"16px"}});
+  var go=function(){if(inp.value==="1234"){APP.isAdmin=true;APP.modal=null;render();}else{errDiv.textContent="Nieprawidlowy PIN";inp.style.borderColor="#c0392b";}};
+  inp.addEventListener("keydown",function(e){if(e.key==="Enter")go();});
+  setTimeout(function(){inp.focus();},50);
+  return el("div",{className:"overlay"},
+    el("div",{className:"modal",style:{width:"300px"}},
+      el("div",{style:{fontWeight:700,fontSize:"14px",color:HEAD,marginBottom:"14px"}},"Admin PIN"),
+      inp,errDiv,
+      el("div",{style:{display:"flex",gap:"8px",marginTop:"14px"}},
+        el("button",{style:{flex:1,padding:"8px 0",background:HEAD,color:W,border:"none",borderRadius:"6px",fontWeight:700,cursor:"pointer"},onClick:go},"Zaloguj"),
+        el("button",{style:{padding:"8px 14px",background:"none",border:"1px solid "+BD,borderRadius:"6px",cursor:"pointer"},onClick:function(){APP.modal=null;render();}},"Anuluj")
+      )
+    )
+  );
+}
+
+function entryModal(emp,day,y,m){
+  var en=getOT(emp.id,y,m,day);
+  var isSal=emp.typ==="Salaried",tc=isSal?ACC:"#2980b9";
+  var dstr=DS[dow(y,m,day)]+" "+String(day).padStart(2,"0")+"."+String(m+1).padStart(2,"0")+"."+y;
+  var selCode=en?en.code:"";
+  var codeBtns=[];
+  var hoursInp=el("input",{type:"number",min:"0",max:"24",step:"0.5",style:{width:"100%",padding:"8px",border:"1px solid "+BD,borderRadius:"6px",fontSize:"20px",fontWeight:700,textAlign:"center",boxSizing:"border-box",outline:"none",marginBottom:"12px"}});
+  if(en)hoursInp.value=en.hours;
+  var noteInp=el("input",{type:"text",placeholder:"Notatka (opcjonalnie)...",style:{width:"100%",padding:"6px 10px",border:"1px solid "+BD,borderRadius:"5px",fontSize:"11px",boxSizing:"border-box",outline:"none",marginBottom:"14px"}});
+  if(en&&en.note)noteInp.value=en.note;
+  var saveBtn=el("button",{style:{flex:1,padding:"8px 0",background:"#ccc",color:W,border:"none",borderRadius:"6px",fontWeight:700,cursor:"default"},disabled:true},"Zapisz");
+  var updateSave=function(){var ok=hoursInp.value!==""&&selCode!=="";saveBtn.style.background=ok?HEAD:"#ccc";saveBtn.style.cursor=ok?"pointer":"default";saveBtn.disabled=!ok;};
+  hoursInp.addEventListener("input",updateSave);
+  var codeGrid=el("div",{style:{display:"grid",gridTemplateColumns:"1fr 1fr",gap:"5px",marginBottom:"12px"}});
+  CODES.forEach(function(c){
+    var btn=el("button",{style:{padding:"6px 8px",borderRadius:"5px",cursor:"pointer",fontSize:"11px",textAlign:"left",border:"1px solid "+(selCode===c.code?c.color:BD),background:selCode===c.code?c.color+"22":W,color:selCode===c.code?c.color:"#333",fontWeight:selCode===c.code?700:400},
+      onClick:function(){selCode=c.code;codeBtns.forEach(function(x){x.btn.style.border="1px solid "+(selCode===x.code?cco(x.code):BD);x.btn.style.background=selCode===x.code?cco(x.code)+"22":W;x.btn.style.color=selCode===x.code?cco(x.code):"#333";x.btn.style.fontWeight=selCode===x.code?700:400;});updateSave();}},
+      el("b",{style:{marginRight:"4px"}},c.code),c.label);
+    codeBtns.push({btn:btn,code:c.code});
+    codeGrid.appendChild(btn);
+  });
+  if(en)updateSave();
+  saveBtn.addEventListener("click",function(){
+    if(!hoursInp.value||!selCode)return;
+    setOT(emp.id,y,m,day,{hours:parseFloat(hoursInp.value),code:selCode,note:noteInp.value});
+    APP.modal=null; render();
+  });
+  var btnsRow=el("div",{style:{display:"flex",gap:"8px"}},saveBtn);
+  if(en){btnsRow.appendChild(el("button",{style:{padding:"8px 12px",background:"none",border:"1px solid #c0392b",color:"#c0392b",borderRadius:"6px",cursor:"pointer"},onClick:function(){setOT(emp.id,y,m,day,null);APP.modal=null;render();}},"Usun"));}
+  btnsRow.appendChild(el("button",{style:{padding:"8px 12px",background:"none",border:"1px solid "+BD,borderRadius:"6px",cursor:"pointer"},onClick:function(){APP.modal=null;render();}},"Anuluj"));
+  setTimeout(function(){hoursInp.focus();},50);
+  return el("div",{className:"overlay"},
+    el("div",{className:"modal",style:{width:"380px"}},
+      el("div",{style:{fontWeight:700,fontSize:"13px",color:HEAD,marginBottom:"2px"}},emp.im+" "+emp.naz),
+      el("div",{style:{color:MUT,fontSize:"11px",marginBottom:"14px"}},dstr+" · ",el("span",{style:{color:tc,fontWeight:700}},isSal?"Salary":"Indirect")),
+      el("div",{style:{fontSize:"10px",color:MUT,textTransform:"uppercase",letterSpacing:"1px",marginBottom:"4px"}},"Nadgodziny (h)"),
+      hoursInp,
+      el("div",{style:{fontSize:"10px",color:MUT,textTransform:"uppercase",letterSpacing:"1px",marginBottom:"5px"}},"Kod przyczyny"),
+      codeGrid,noteInp,btnsRow
+    )
+  );
+}
+
+function editEmpModal(emp){
+  var isNew=!emp.id;
+  var form=Object.assign({},emp);
+  if(isNew)form={id:"",im:"",naz:"",mgr:"",tyt:"",typ:"Hourly",wiek:"",nac:"POL",umowa:"bezterminowo",udt:""};
+  var textFields=[["id","ID pracownika",80],["im","Imie",100],["naz","Nazwisko",140],["mgr","Przelozony",200],["tyt","Stanowisko",200],["typ","Typ (Hourly/Salaried)",110],["wiek","Wiek",60],["nac","Nac. (POL/UKR)",70]];
+  var rows=textFields.map(function(f){
+    var inp=el("input",{type:"text",style:{width:f[2]+"px",padding:"4px 7px",border:"1px solid "+BD,borderRadius:"4px",fontSize:"11px",outline:"none"}});
+    inp.value=form[f[0]]||"";
+    inp.addEventListener("input",function(){form[f[0]]=inp.value;});
+    return el("div",{style:{marginBottom:"7px"}},el("div",{style:{fontSize:"9px",color:MUT,textTransform:"uppercase",letterSpacing:"1px",marginBottom:"3px"}},f[1]),inp);
+  });
+  var umowaVal=form.umowa||"bezterminowo";
+  var umowaWrap=el("div",{style:{marginBottom:"7px"}});
+  var chkBt=el("input",{type:"checkbox"});
+  if(umowaVal==="bezterminowo")chkBt.checked=true;
+  var umowaInp=el("input",{type:"date",style:{padding:"4px 7px",border:"1px solid "+BD,borderRadius:"4px",fontSize:"11px",outline:"none",display:umowaVal==="bezterminowo"?"none":"block",marginTop:"4px"}});
+  if(umowaVal!=="bezterminowo"&&umowaVal)umowaInp.value=umowaVal;
+  chkBt.addEventListener("change",function(){if(chkBt.checked){form.umowa="bezterminowo";umowaInp.style.display="none";}else{form.umowa=umowaInp.value||"";umowaInp.style.display="block";}});
+  umowaInp.addEventListener("input",function(){form.umowa=umowaInp.value;});
+  umowaWrap.appendChild(el("div",{style:{fontSize:"9px",color:MUT,textTransform:"uppercase",letterSpacing:"1px",marginBottom:"3px"}},"Data wygasniecia umowy"));
+  umowaWrap.appendChild(el("label",{style:{display:"flex",alignItems:"center",gap:"6px",cursor:"pointer",fontSize:"11px"}},chkBt,document.createTextNode("Bezterminowo")));
+  umowaWrap.appendChild(umowaInp);
+  var udtWrap=el("div",{style:{marginBottom:"7px"}});
+  var udtInp=el("input",{type:"date",style:{padding:"4px 7px",border:"1px solid "+BD,borderRadius:"4px",fontSize:"11px",outline:"none"}});
+  if(form.udt)udtInp.value=form.udt;
+  udtInp.addEventListener("input",function(){form.udt=udtInp.value;});
+  udtWrap.appendChild(el("div",{style:{fontSize:"9px",color:MUT,textTransform:"uppercase",letterSpacing:"1px",marginBottom:"3px"}},"Data wygasniecia uprawnien UDT (wozek)"));
+  udtWrap.appendChild(udtInp);
+  return el("div",{className:"overlay"},
+    el("div",{className:"modal",style:{width:"400px"}},
+      el("div",{style:{fontWeight:700,fontSize:"13px",color:HEAD,marginBottom:"14px"}},isNew?"Nowy pracownik":"Edytuj pracownika"),
+      rows, umowaWrap, udtWrap,
+      el("div",{style:{display:"flex",gap:"8px",marginTop:"14px"}},
+        el("button",{style:{flex:1,padding:"8px 0",background:HEAD,color:W,border:"none",borderRadius:"6px",fontWeight:700,cursor:"pointer"},
+          onClick:function(){
+            var updated;
+            if(isNew){updated=[].concat(APP.employees,[Object.assign({},form)]);}
+            else{updated=APP.employees.map(function(x){return x.id===emp.id?Object.assign({},form):x;});}
+            APP.employees=updated; fbSaveEmployees(updated); APP.modal=null; render();
+          }},"Zapisz i synchronizuj"),
+        el("button",{style:{padding:"8px 14px",background:"none",border:"1px solid "+BD,borderRadius:"6px",cursor:"pointer"},onClick:function(){APP.modal=null;render();}},"Anuluj")
+      )
+    )
+  );
+}
+
+// Import Targets Modal
+function targetImportModal(){
+  var mN=["Sty","Lut","Mar","Kwi","Maj","Cze","Lip","Sie","Wrz","Paz","Lis","Gru"];
+  var statusDiv=el("div",{style:{minHeight:"18px",fontSize:"11px",marginTop:"6px",color:MUT}});
+  var previewDiv=el("div",{style:{display:"none",maxHeight:"240px",overflowY:"auto",marginTop:"10px"}});
+  var confirmBtn=el("button",{style:{flex:1,padding:"8px 0",background:HEAD,color:W,border:"none",borderRadius:"6px",fontWeight:700,cursor:"pointer",display:"none"}},"Zapisz w Firebase");
+  var pending=null;
+  var fileInp=el("input",{type:"file",accept:".xlsx",style:{display:"block",width:"100%",padding:"8px",border:"1px solid "+BD,borderRadius:"6px",cursor:"pointer",boxSizing:"border-box"}});
+  fileInp.addEventListener("change",function(){
+    var file=fileInp.files[0]; if(!file)return;
+    statusDiv.textContent="Wczytywanie..."; statusDiv.style.color=MUT;
+    previewDiv.style.display="none"; confirmBtn.style.display="none";
+    parseXlsxTargets(file,function(err,rows){
+      if(err){statusDiv.textContent="Blad: "+err;statusDiv.style.color="#c0392b";return;}
+      var data=rows.filter(function(r){var f=String(r[0]).toLowerCase().trim();return f!=="miesiac"&&f!=="month"&&r.length>=3;});
+      var res=processTargetRows(data);
+      if(res.count===0){statusDiv.textContent="Nie odczytano danych. Sprawdz format kolumn.";statusDiv.style.color="#c0392b";return;}
+      pending=res;
+      previewDiv.innerHTML="";
+      var keys=Object.keys(res.ind).sort();
+      var tbody=el("tbody",null,keys.map(function(k,i){
+        var p=k.split("-"),mi=parseInt(p[1]);
+        var ind=res.ind[k],sal=res.sal[k]||0;
+        return el("tr",{style:{background:i%2?"#f8f9fb":W}},
+          el("td",{style:{padding:"4px 8px",borderBottom:"1px solid "+BD}},p[0]+" "+mN[mi]),
+          el("td",{style:{padding:"4px 8px",borderBottom:"1px solid "+BD,textAlign:"right",color:"#2980b9",fontWeight:600}},ind+"h"),
+          el("td",{style:{padding:"4px 8px",borderBottom:"1px solid "+BD,textAlign:"right",color:ACC,fontWeight:600}},sal+"h"),
+          el("td",{style:{padding:"4px 8px",borderBottom:"1px solid "+BD,textAlign:"right",fontWeight:700}},(ind+sal)+"h")
+        );
+      }));
+      previewDiv.appendChild(el("div",{style:{fontSize:"10px",color:"#27ae60",fontWeight:700,marginBottom:"5px"}},"Znaleziono "+res.count+" miesiecy — podglad:"));
+      previewDiv.appendChild(el("table",{style:{borderCollapse:"collapse",width:"100%",fontSize:"11px"}},
+        el("thead",null,el("tr",null,["Miesiac","Indirect","Salary","Razem"].map(function(h,i){return el("th",{style:{padding:"5px 8px",background:HEAD,color:W,textAlign:i?"right":"left",fontSize:"10px"}},h);}))),tbody));
+      previewDiv.style.display="block"; confirmBtn.style.display="block"; statusDiv.textContent="";
+    });
+  });
+  confirmBtn.addEventListener("click",function(){
+    if(!pending)return;
+    Object.keys(pending.ind).forEach(function(k){APP.tgtInd[k]=pending.ind[k];});
+    Object.keys(pending.sal).forEach(function(k){APP.tgtSal[k]=pending.sal[k];});
+    fbSaveTargets(APP.tgtInd,APP.tgtSal);
+    APP.modal=null; render();
+  });
+  return el("div",{className:"overlay"},
+    el("div",{className:"modal",style:{width:"470px"}},
+      el("div",{style:{fontWeight:700,fontSize:"14px",color:HEAD,marginBottom:"4px"}},"Import targetow z Excel"),
+      el("div",{style:{fontSize:"11px",color:MUT,marginBottom:"12px"}},"Kolumny: Miesiac | Target Indirect | Target Salary"),
+      el("div",{style:{background:"#f8f9fb",border:"1px solid "+BD,borderRadius:"5px",padding:"8px 10px",marginBottom:"10px",fontSize:"10px",color:MUT}},
+        el("b",null,"Akceptowane formaty miesiaca: "),"Styczen, January, 1, 01, 2025-01, 01.2025"),
+      fileInp,statusDiv,previewDiv,
+      el("div",{style:{display:"flex",gap:"8px",marginTop:"14px"}},
+        confirmBtn,
+        el("button",{style:{padding:"8px 14px",background:"none",border:"1px solid "+BD,borderRadius:"6px",cursor:"pointer"},onClick:function(){APP.modal=null;render();}},"Zamknij")
+      )
+    )
+  );
+}
+
+// Import Employees Modal
+function empImportModal(){
+  var statusDiv=el("div",{style:{minHeight:"18px",fontSize:"11px",marginTop:"6px",color:MUT}});
+  var previewDiv=el("div",{style:{display:"none",maxHeight:"240px",overflowY:"auto",marginTop:"10px"}});
+  var confirmBtn=el("button",{style:{flex:1,padding:"8px 0",background:HEAD,color:W,border:"none",borderRadius:"6px",fontWeight:700,cursor:"pointer",display:"none"}},"Zapisz w Firebase");
+  var pending=null;
+  var fileInp=el("input",{type:"file",accept:".xlsx",style:{display:"block",width:"100%",padding:"8px",border:"1px solid "+BD,borderRadius:"6px",cursor:"pointer",boxSizing:"border-box"}});
+  fileInp.addEventListener("change",function(){
+    var file=fileInp.files[0]; if(!file)return;
+    statusDiv.textContent="Wczytywanie..."; statusDiv.style.color=MUT;
+    parseXlsxEmployees(file,function(err,emps){
+      if(err){statusDiv.textContent="Blad: "+err;statusDiv.style.color="#c0392b";return;}
+      if(!emps.length){statusDiv.textContent="Nie znaleziono pracownikow. Sprawdz format.";statusDiv.style.color="#c0392b";return;}
+      pending=emps;
+      previewDiv.innerHTML="";
+      var tbody=el("tbody",null,emps.slice(0,10).map(function(e,i){
+        return el("tr",{style:{background:i%2?"#f8f9fb":W}},
+          el("td",{style:{padding:"3px 7px",borderBottom:"1px solid "+BD,fontSize:"9px",fontFamily:"monospace",color:MUT}},e.id),
+          el("td",{style:{padding:"3px 7px",borderBottom:"1px solid "+BD,fontWeight:600}},e.im+" "+e.naz),
+          el("td",{style:{padding:"3px 7px",borderBottom:"1px solid "+BD,color:MUT,fontSize:"10px"}},e.mgr),
+          el("td",{style:{padding:"3px 7px",borderBottom:"1px solid "+BD}},badge(e.typ==="Salaried"?"SAL":"IND",e.typ==="Salaried"?ACC:"#2980b9"))
+        );
+      }));
+      if(emps.length>10){var more=el("tr",null,el("td",{colspan:4,style:{padding:"5px 8px",color:MUT,fontSize:"10px",fontStyle:"italic"}},"... i jeszcze "+(emps.length-10)+" pracownikow"));tbody.appendChild(more);}
+      previewDiv.appendChild(el("div",{style:{fontSize:"10px",color:"#27ae60",fontWeight:700,marginBottom:"5px"}},"Znaleziono "+emps.length+" pracownikow — podglad:"));
+      previewDiv.appendChild(el("table",{style:{borderCollapse:"collapse",width:"100%",fontSize:"11px"}},
+        el("thead",null,el("tr",null,["ID","Imie i Nazwisko","Przelozony","Typ"].map(function(h){return el("th",{style:{padding:"5px 8px",background:HEAD,color:W,textAlign:"left",fontSize:"10px"}},h);}))),tbody));
+      previewDiv.style.display="block"; confirmBtn.style.display="block"; statusDiv.textContent="";
+    });
+  });
+  confirmBtn.addEventListener("click",function(){
+    if(!pending)return;
+    APP.employees=pending;
+    fbSaveEmployees(pending);
+    APP.modal=null; render();
+  });
+  return el("div",{className:"overlay"},
+    el("div",{className:"modal",style:{width:"520px"}},
+      el("div",{style:{fontWeight:700,fontSize:"14px",color:HEAD,marginBottom:"4px"}},"Import bazy pracownikow z Excel"),
+      el("div",{style:{fontSize:"11px",color:MUT,marginBottom:"8px"}},"Kolumny (wiersz 1 = naglowki, od wiersza 2 dane):"),
+      el("div",{style:{background:"#f8f9fb",border:"1px solid "+BD,borderRadius:"5px",padding:"8px 12px",marginBottom:"12px",fontSize:"10px",color:HEAD,fontFamily:"monospace",lineHeight:1.7}},
+        "A: ID pracownika",el("br"),
+        "B: Imie",el("br"),
+        "C: Nazwisko",el("br"),
+        "D: Przelozony",el("br"),
+        "E: Stanowisko",el("br"),
+        "F: Typ (Hourly / Salaried)",el("br"),
+        "G: Wiek",el("br"),
+        "H: Narodowosc (POL / UKR)",el("br"),
+        "I: Data wygasniecia umowy (RRRR-MM-DD lub 'bezterminowo')",el("br"),
+        "J: Data wygasniecia UDT wozek (RRRR-MM-DD, opcjonalnie)"
+      ),
+      fileInp,statusDiv,previewDiv,
+      el("div",{style:{display:"flex",gap:"8px",marginTop:"14px"}},
+        confirmBtn,
+        el("button",{style:{padding:"8px 14px",background:"none",border:"1px solid "+BD,borderRadius:"6px",cursor:"pointer"},onClick:function(){APP.modal=null;render();}},"Zamknij")
+      )
+    )
+  );
+}
+
+// ═══════════════════════════════════════════════════════════
+// CALENDAR TAB
+// ═══════════════════════════════════════════════════════════
+function calTab(){
+  var year=APP.year,month=APP.month,mgr=APP.mgr,employees=APP.employees;
+  var today=new Date();
+  var managers=[]; var seen={};
+  employees.forEach(function(e){if(e.mgr&&!seen[e.mgr]){seen[e.mgr]=1;managers.push(e.mgr);}});
+  managers.sort();
+  var vis=mgr==="all"?employees:employees.filter(function(e){return e.mgr===mgr;});
+  var daysArr=[]; for(var i=1;i<=dim(year,month);i++)daysArr.push(i);
+  var total=0; vis.forEach(function(e){daysArr.forEach(function(d){var en=getOT(e.id,year,month,d);if(en)total+=en.hours;});});
+  var mt=getTgtInd(year,month)+getTgtSal(year,month);
+  var pm=function(){if(APP.month===0){APP.month=11;APP.year--;}else APP.month--;render();};
+  var nm=function(){if(APP.month===11){APP.month=0;APP.year++;}else APP.month++;render();};
+  var mgrSel=el("select",{style:{padding:"6px 10px",border:"1px solid "+BD,borderRadius:"6px",outline:"none",minWidth:"230px",background:W},onChange:function(e){APP.mgr=e.target.value;render();}},
+    el("option",{value:"all"},"Wszyscy ("+employees.length+" os.)"),
+    managers.map(function(m){return el("option",{value:m,selected:mgr===m?true:undefined},m+" ("+employees.filter(function(x){return x.mgr===m;}).length+" os.)");})
+  );
+  var CW="34px";
+  var theadTr=el("tr",{style:{background:HEAD}},
+    el("th",{style:{padding:"7px 10px",textAlign:"left",color:W,fontSize:"10px",textTransform:"uppercase",borderRight:"1px solid #2d3a4e",minWidth:"150px",position:"sticky",left:0,background:HEAD,whiteSpace:"nowrap"}},"Pracownik"),
+    el("th",{style:{padding:"7px 6px",color:W,fontSize:"9px",textTransform:"uppercase",borderRight:"1px solid #2d3a4e",minWidth:"50px",background:HEAD,textAlign:"center"}},"Typ"),
+    daysArr.map(function(d){
+      var we=isWE(year,month,d),td=today.getFullYear()===year&&today.getMonth()===month&&today.getDate()===d;
+      return el("th",{style:{width:CW,minWidth:CW,textAlign:"center",color:we?"#8899aa":W,fontSize:"10px",borderRight:"1px solid #2d3a4e",background:td?ACC:we?"#263347":HEAD,padding:"3px 0"}},
+        el("div",{style:{fontWeight:td?900:500}},String(d).padStart(2,"0")),el("div",{style:{fontSize:"8px",opacity:.65}},DS[dow(year,month,d)]));
+    }),
+    el("th",{style:{padding:"7px 10px",color:W,fontSize:"10px",textTransform:"uppercase",background:HEAD,textAlign:"right",minWidth:"55px"}},"Suma")
+  );
+  var bodyRows=vis.map(function(emp,ri){
+    var et=0; daysArr.forEach(function(d){var en=getOT(emp.id,year,month,d);if(en)et+=en.hours;});
+    var isSal=emp.typ==="Salaried",rb=ri%2===0?W:"#f8f9fb",tc=isSal?ACC:"#2980b9";
+    return el("tr",null,
+      el("td",{style:{padding:"4px 10px",borderBottom:"1px solid "+BD,borderRight:"1px solid "+BD,fontWeight:isSal?700:400,whiteSpace:"nowrap",position:"sticky",left:0,background:rb,borderLeft:"3px solid "+tc+"55"}},emp.im+" "+emp.naz),
+      el("td",{style:{padding:"3px 5px",borderBottom:"1px solid "+BD,borderRight:"1px solid "+BD,textAlign:"center",background:rb}},badge(isSal?"SAL":"IND",tc)),
+      daysArr.map(function(d){
+        var en=getOT(emp.id,year,month,d),we=isWE(year,month,d),ec=en?cco(en.code):null;
+        var tod=today.getFullYear()===year&&today.getMonth()===month&&today.getDate()===d;
+        var cell=el("td",{title:en?en.hours+"h - "+en.code:"Dodaj",
+          style:{width:CW,minWidth:CW,height:"28px",padding:0,textAlign:"center",borderBottom:"1px solid "+BD,borderRight:"1px solid #e8eaed",background:en?ec+"25":we?"#eff1f4":tod?ACC+"18":rb,cursor:"pointer",verticalAlign:"middle"},
+          onClick:(function(emp2,d2){return function(){APP.modal={type:"entry",emp:emp2,day:d2,y:year,m:month};render();};})(emp,d)
+        });
+        if(en){cell.appendChild(el("div",{style:{display:"flex",flexDirection:"column",alignItems:"center"}},el("span",{style:{fontSize:"10px",fontWeight:700,color:ec,lineHeight:1.1}},en.hours),el("span",{style:{fontSize:"8px",color:ec}},en.code)));}
+        else if(we){cell.textContent="\u00b7";cell.style.color="#ccc";}
+        return cell;
+      }),
+      el("td",{style:{padding:"4px 10px",borderBottom:"1px solid "+BD,textAlign:"right",fontWeight:700,background:rb,color:et>0?HEAD:MUT}},et>0?et+"h":"\u2014")
+    );
+  });
+  var sumCells=daysArr.map(function(d){
+    var s=0; vis.forEach(function(e){var en=getOT(e.id,year,month,d);if(en)s+=en.hours;});
+    return el("td",{style:{textAlign:"center",fontSize:"10px",fontWeight:700,color:s>0?HEAD:MUT,borderTop:"2px solid "+BD,borderRight:"1px solid #e8eaed"}},s||"");
+  });
+  var sumRow=el("tr",{style:{background:"#eef1f5"}},
+    el("td",{style:{padding:"5px 10px",fontWeight:700,fontSize:"10px",color:HEAD,borderTop:"2px solid "+BD,position:"sticky",left:0,background:"#eef1f5",borderLeft:"3px solid "+HEAD}},"SUMA DZIENNA"),
+    el("td",{style:{borderTop:"2px solid "+BD}}),sumCells,
+    el("td",{style:{padding:"5px 10px",textAlign:"right",fontWeight:800,color:HEAD,borderTop:"2px solid "+BD}},total+"h")
+  );
+  var legend=el("div",{style:{marginTop:"8px",display:"flex",gap:"12px",flexWrap:"wrap",alignItems:"center",fontSize:"10px"}},
+    CODES.map(function(c){return el("div",{style:{display:"flex",alignItems:"center",gap:"4px"}},el("span",{style:{width:"10px",height:"10px",borderRadius:"2px",background:c.color,display:"inline-block"}}),el("b",null,c.code)," ",c.label);}),
+    el("div",{style:{marginLeft:"auto",color:MUT}},"SAL = Salary | IND = Indirect")
+  );
+  return el("div",null,
+    el("div",{style:{display:"flex",gap:"10px",marginBottom:"12px",alignItems:"center",flexWrap:"wrap"}},
+      mgrSel,
+      el("div",{style:{marginLeft:"auto",display:"flex",gap:"6px",alignItems:"center"}},navBtn("\u2039",pm),el("span",{style:{fontWeight:700,fontSize:"13px",minWidth:"165px",textAlign:"center",color:HEAD}},MONTHS[month]+" "+year),navBtn("\u203a",nm)),
+      el("span",{style:{padding:"4px 12px",background:HEAD,color:W,borderRadius:"20px",fontSize:"11px",fontWeight:600}},"Suma: "+total+"h"),
+      el("span",{style:{padding:"4px 12px",background:total>=mt?"#27ae6015":"#c0392b15",color:total>=mt?"#27ae60":"#c0392b",border:"1px solid "+(total>=mt?"#27ae6055":"#c0392b55"),borderRadius:"20px",fontSize:"11px",fontWeight:600}},"Target: "+mt+"h")
+    ),
+    el("div",{style:{overflowX:"auto",border:"1px solid "+BD,borderRadius:"8px"}},
+      el("table",{style:{borderCollapse:"collapse",fontSize:"11px"}},el("thead",null,theadTr),el("tbody",null,bodyRows,sumRow))
+    ),
+    legend
+  );
+}
+
+// ═══════════════════════════════════════════════════════════
+// SUMMARY TAB
+// ═══════════════════════════════════════════════════════════
+function sumTab(){
+  var y=APP.sumYear,m=APP.sumMonth,employees=APP.employees;
+  var daysArr=[]; for(var i=1;i<=dim(y,m);i++)daysArr.push(i);
+  var tgtInd=getTgtInd(y,m),tgtSal=getTgtSal(y,m),mt=tgtInd+tgtSal,dTgt=mt/dim(y,m);
+  var indH=0,salH=0;
+  employees.forEach(function(e){daysArr.forEach(function(d){var en=getOT(e.id,y,m,d);if(!en)return;if(e.typ==="Hourly")indH+=en.hours;else salH+=en.hours;});});
+  var totalH=indH+salH;
+  var dayData=daysArr.map(function(d){var row={day:d,total:0};CODES.forEach(function(c){row[c.code]=0;});employees.forEach(function(e){var en=getOT(e.id,y,m,d);if(en){row[en.code]=(row[en.code]||0)+en.hours;row.total+=en.hours;}});return row;});
+  var ca=0,ct=0;
+  var cumData=dayData.map(function(d){ca+=d.total;ct+=dTgt;return{day:d.day,actual:Math.round(ca*10)/10,target:Math.round(ct*10)/10};});
+  var codeTotals=CODES.map(function(c){return Object.assign({},c,{tot:dayData.reduce(function(s,d){return s+(d[c.code]||0);},0)});}).filter(function(c){return c.tot>0;});
+  var pm=function(){if(APP.sumMonth===0){APP.sumMonth=11;APP.sumYear--;}else APP.sumMonth--;render();};
+  var nm=function(){if(APP.sumMonth===11){APP.sumMonth=0;APP.sumYear++;}else APP.sumMonth++;render();};
+  var div=el("div",null,
+    el("div",{style:{display:"flex",gap:"6px",alignItems:"center",marginBottom:"16px",flexWrap:"wrap"}},
+      navBtn("\u2039",pm),
+      el("span",{style:{fontWeight:700,fontSize:"13px",minWidth:"175px",textAlign:"center",color:HEAD}},MONTHS[m]+" "+y),
+      navBtn("\u203a",nm),
+      el("button",{style:{marginLeft:"auto",padding:"5px 14px",background:ACC,color:"#000",border:"none",borderRadius:"5px",cursor:"pointer",fontWeight:700,fontSize:"11px"},onClick:function(){APP.modal={type:"targetImport"};render();}},"Import targetow (Excel)")
+    ),
+    secLabel("Indirect (Hourly)","#2980b9"),
+    el("div",{style:{display:"flex",gap:"10px",marginBottom:"12px",flexWrap:"wrap"}},
+      kpi("Nadgodziny Indirect",indH+"h",null,null,"#2980b9"),kpi("Target Indirect",tgtInd+"h",null,"#2980b9","#2980b9"),
+      kpi("Odchylenie",(indH>=tgtInd?"+":"")+(indH-tgtInd)+"h",null,indH>=tgtInd?"#27ae60":"#c0392b","#2980b9"),
+      kpi("Realizacja",(tgtInd>0?Math.round(indH/tgtInd*100):0)+"%",null,indH>=tgtInd?"#27ae60":"#c0392b","#2980b9")
+    ),
+    secLabel("Salary (Salaried)",ACC),
+    el("div",{style:{display:"flex",gap:"10px",marginBottom:"12px",flexWrap:"wrap"}},
+      kpi("Nadgodziny Salary",salH+"h",null,null,ACC),kpi("Target Salary",tgtSal+"h",null,ACC,ACC),
+      kpi("Odchylenie",(salH>=tgtSal?"+":"")+(salH-tgtSal)+"h",null,salH>=tgtSal?"#27ae60":"#c0392b",ACC),
+      kpi("Realizacja",(tgtSal>0?Math.round(salH/tgtSal*100):0)+"%",null,salH>=tgtSal?"#27ae60":"#c0392b",ACC)
+    ),
+    secLabel("Razem",HEAD),
+    el("div",{style:{display:"flex",gap:"10px",marginBottom:"16px",flexWrap:"wrap"}},
+      kpi("Suma nadgodzin",totalH+"h",null,null,HEAD),
+      kpi("Target miesięczny",mt+"h","IND "+tgtInd+"h + SAL "+tgtSal+"h","#2980b9",HEAD),
+      kpi("Odchylenie",(totalH>=mt?"+":"")+(totalH-mt)+"h",null,totalH>=mt?"#27ae60":"#c0392b",HEAD),
+      kpi("Realizacja",(mt>0?Math.round(totalH/mt*100):0)+"%",null,totalH>=mt?"#27ae60":"#c0392b",HEAD)
+    )
+  );
+  div.appendChild(el("div",{style:{background:W,border:"1px solid "+BD,borderRadius:"8px",padding:"14px",marginBottom:"10px"}},
+    el("div",{style:{fontSize:"11px",fontWeight:700,color:HEAD,marginBottom:"10px",textTransform:"uppercase",letterSpacing:"1px"}},"Nadgodziny dzien po dniu"),barChart(dayData,dTgt)));
+  div.appendChild(el("div",{style:{background:W,border:"1px solid "+BD,borderRadius:"8px",padding:"14px",marginBottom:"10px"}},
+    el("div",{style:{fontSize:"11px",fontWeight:700,color:HEAD,marginBottom:"10px",textTransform:"uppercase",letterSpacing:"1px"}},"Suma narastajaca vs target"),lineChart(cumData)));
+  if(codeTotals.length>0){
+    div.appendChild(el("div",{style:{background:W,border:"1px solid "+BD,borderRadius:"8px",padding:"14px"}},
+      el("div",{style:{fontSize:"11px",fontWeight:700,color:HEAD,marginBottom:"10px",textTransform:"uppercase",letterSpacing:"1px"}},"Breakdown wg kodu"),
+      el("div",{style:{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(160px,1fr))",gap:"8px"}},
+        codeTotals.map(function(c){return el("div",{style:{padding:"10px 12px",border:"1px solid "+c.color+"44",borderLeft:"4px solid "+c.color,borderRadius:"6px",background:c.color+"0d"}},
+          el("div",{style:{display:"flex",justifyContent:"space-between"}},el("span",{style:{fontWeight:900,fontSize:"12px",color:c.color}},c.code),el("span",{style:{fontWeight:800,fontSize:"16px",color:HEAD}},c.tot+"h")),
+          el("div",{style:{fontSize:"10px",color:MUT,marginTop:"2px"}},c.label),
+          el("div",{style:{fontSize:"10px",color:MUT}},(totalH>0?Math.round(c.tot/totalH*100):0)+"% calosci"));}))
+    ));
+  }
+  return div;
+}
+
+// ═══════════════════════════════════════════════════════════
+// DB TAB
+// ═══════════════════════════════════════════════════════════
+function dbTab(){
+  var employees=APP.employees,search=APP.search,isAdmin=APP.isAdmin;
+  var fil=employees.filter(function(e){return(e.im+" "+e.naz+" "+e.mgr+" "+e.tyt+" "+e.nac).toLowerCase().indexOf(search.toLowerCase())>=0;});
+  var TH={padding:"7px 9px",textAlign:"left",fontSize:"10px",letterSpacing:"1px",color:W,textTransform:"uppercase",background:HEAD,borderRight:"1px solid #2d3a4e",whiteSpace:"nowrap"};
+  var TD=function(i){return{padding:"5px 8px",borderBottom:"1px solid "+BD,background:i%2?"#f9fafb":W,fontSize:"11px"};};
+  var cols=["#","ID","Imie","Nazwisko","Przelozony","Stanowisko","Typ","Wiek","Nar.","Umowa","UDT Wozek"];
+  if(isAdmin)cols.push("Akcje");
+  var rows=fil.map(function(e,i){
+    var tc=e.typ==="Salaried"?ACC:"#2980b9",nc=e.nac==="POL"?"#c0392b":e.nac==="UKR"?"#2980b9":MUT;
+    var tds=[
+      el("td",{style:Object.assign({},TD(i),{color:MUT})},i+1),
+      el("td",{style:Object.assign({},TD(i),{fontFamily:"monospace",fontSize:"9px",color:MUT})},e.id),
+      el("td",{style:TD(i)},e.im),
+      el("td",{style:Object.assign({},TD(i),{fontWeight:600})},e.naz),
+      el("td",{style:Object.assign({},TD(i),{color:MUT,fontSize:"10px"})},e.mgr),
+      el("td",{style:TD(i)},el("span",{style:{padding:"1px 4px",background:HEAD+"0d",borderRadius:"3px",fontSize:"9px",fontWeight:600}},e.tyt)),
+      el("td",{style:TD(i)},badge(e.typ==="Salaried"?"Salary":"Indirect",tc)),
+      el("td",{style:Object.assign({},TD(i),{textAlign:"center",fontWeight:600})},e.wiek),
+      el("td",{style:Object.assign({},TD(i),{textAlign:"center"})},badge(e.nac,nc)),
+      (function(){var bg=contractBg(e.umowa);return el("td",{style:Object.assign({},TD(i),{textAlign:"center",fontWeight:600,fontSize:"10px",background:bg||TD(i).background,color:bg?"#7b0000":MUT})},e.umowa||"—");}()),
+      (function(){var bg=udtBg(e.udt);var col=bg==="#f8d7da"?"#7b0000":bg==="#fff3cd"?"#7d5800":bg==="#d5f0e0"?"#1a6b3c":MUT;return el("td",{style:Object.assign({},TD(i),{textAlign:"center",fontWeight:600,fontSize:"10px",background:bg||TD(i).background,color:col})},e.udt||"BRAK");}()),
+    ];
+    if(isAdmin)tds.push(el("td",{style:TD(i)},
+      el("button",{style:{marginRight:"4px",padding:"2px 7px",border:"1px solid "+BD,borderRadius:"4px",cursor:"pointer",fontSize:"10px",background:W},onClick:(function(emp){return function(){APP.modal={type:"editEmp",emp:emp};render();};})(e)},"Edit"),
+      el("button",{style:{padding:"2px 7px",border:"1px solid #c0392b",color:"#c0392b",borderRadius:"4px",cursor:"pointer",fontSize:"10px",background:W},onClick:(function(emp){return function(){if(confirm("Usunac "+emp.im+" "+emp.naz+"?")){APP.employees=APP.employees.filter(function(x){return x.id!==emp.id;});fbSaveEmployees(APP.employees);}render();};})(e)},"Del")
+    ));
+    return el("tr",null,tds);
+  });
+  function exportCSV(){
+    var hdr=["ID","Imie","Nazwisko","Przelozony","Stanowisko","Typ","Wiek","Narodowosc","Umowa","UDT_Wozek"];
+    var r2=[hdr];
+    APP.employees.forEach(function(e){r2.push([e.id,e.im,e.naz,e.mgr,e.tyt,e.typ,e.wiek,e.nac,e.umowa||"",e.udt||""]);});
+    var csv="﻿"+r2.map(function(r){return r.map(function(v){return '"'+String(v||"").replace(/"/g,'""')+'"';}).join(";");}).join("\r\n");
+    var blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
+    var url=URL.createObjectURL(blob);
+    var a=document.createElement("a");a.href=url;a.download="Baza_Pracownikow.csv";a.click();
+    URL.revokeObjectURL(url);
+  }
+  var adminBtns;
+  if(isAdmin){
+    adminBtns=[
+      el("span",{style:{fontSize:"10px",padding:"3px 8px",background:"#27ae6022",border:"1px solid #27ae6055",borderRadius:"4px",color:"#27ae60",fontWeight:700}},"ADMIN"),
+      el("button",{style:{padding:"6px 14px",background:HEAD,color:W,border:"none",borderRadius:"5px",cursor:"pointer",fontWeight:600},onClick:function(){APP.modal={type:"editEmp",emp:{}};render();}},"+ Dodaj pracownika"),
+      el("button",{style:{padding:"6px 14px",background:"#2980b9",color:W,border:"none",borderRadius:"5px",cursor:"pointer",fontWeight:600},onClick:function(){APP.modal={type:"empImport"};render();}},"Import z Excel"),
+      el("button",{style:{padding:"6px 14px",background:"#27ae60",color:W,border:"none",borderRadius:"5px",cursor:"pointer",fontWeight:600},onClick:exportCSV},"Pobierz CSV"),
+      el("button",{style:{padding:"6px 14px",background:"#8e44ad",color:W,border:"none",borderRadius:"5px",cursor:"pointer",fontWeight:600},onClick:function(){
+        if(!confirm("Nadpisac baze pracownikow danymi domyslnymi (38 os.)? Nadgodziny nie beda zmienione."))return;
+        var fresh=DEFAULT_EMPLOYEES.map(function(e){return Object.assign({umowa:"bezterminowo",udt:""},e);});
+        APP.employees=fresh; fbSaveEmployees(fresh);
+      }},"Resetuj baze do domyslnej"),
+      el("button",{style:{padding:"6px 14px",background:"none",border:"1px solid #c0392b",color:"#c0392b",borderRadius:"5px",cursor:"pointer"},onClick:function(){APP.isAdmin=false;render();}},"Wyloguj"),
+    ];
+  } else {
+    adminBtns=[
+      el("button",{style:{padding:"6px 14px",background:ACC,color:"#000",border:"none",borderRadius:"5px",cursor:"pointer",fontWeight:700},onClick:function(){APP.modal={type:"pin"};render();}},"Tryb Admin"),
+      el("button",{style:{padding:"6px 14px",background:"#27ae60",color:W,border:"none",borderRadius:"5px",cursor:"pointer",fontWeight:600},onClick:exportCSV},"Pobierz CSV"),
+    ];
+  }
+  var legend=el("div",{style:{marginTop:"8px",display:"flex",gap:"14px",flexWrap:"wrap",fontSize:"10px",color:MUT}},
+    el("div",{style:{display:"flex",alignItems:"center",gap:"5px"}},el("span",{style:{width:"13px",height:"13px",background:"#d5f0e0",border:"1px solid #a8d5b5",borderRadius:"2px",display:"inline-block"}}),el("span",null,"UDT OK (> 1 rok)")),
+    el("div",{style:{display:"flex",alignItems:"center",gap:"5px"}},el("span",{style:{width:"13px",height:"13px",background:"#fff3cd",border:"1px solid #ffeeba",borderRadius:"2px",display:"inline-block"}}),el("span",null,"UDT < 1 rok")),
+    el("div",{style:{display:"flex",alignItems:"center",gap:"5px"}},el("span",{style:{width:"13px",height:"13px",background:"#f8d7da",border:"1px solid #f5c6cb",borderRadius:"2px",display:"inline-block"}}),el("span",null,"Umowa/UDT: < 3 mies, wygasle lub brak wpisu UDT"))
+  );
+  return el("div",null,
+    el("div",{style:{display:"flex",gap:"10px",marginBottom:"12px",alignItems:"center",flexWrap:"wrap"}},
+      el("input",{type:"text",value:search,placeholder:"Szukaj...",style:{padding:"6px 12px",border:"1px solid "+BD,borderRadius:"6px",outline:"none",width:"280px"},onInput:function(e){APP.search=e.target.value;render();}}),
+      el("span",{style:{color:MUT,fontSize:"11px"}},fil.length+" z "+employees.length+" pracownikow"),
+      el("div",{style:{marginLeft:"auto",display:"flex",gap:"8px",alignItems:"center",flexWrap:"wrap"}},adminBtns)
+    ),
+    el("div",{style:{overflowX:"auto",border:"1px solid "+BD,borderRadius:"8px"}},
+      el("table",{style:{borderCollapse:"collapse",width:"100%",fontSize:"11px"}},
+        el("thead",null,el("tr",null,cols.map(function(c){return el("th",{style:TH},c);}))),
+        el("tbody",null,rows)
+      )
+    ),
+    legend
+  );
+}
+
+// ═══════════════════════════════════════════════════════════
+// LOADING SCREEN
+// ═══════════════════════════════════════════════════════════
+function loadingScreen(){
+  return el("div",{style:{display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",minHeight:"80vh",gap:"16px"}},
+    el("div",{className:"spinner"}),
+    el("div",{style:{color:MUT,fontSize:"12px"}},"Ladowanie danych z Firebase...")
+  );
+}
+
+// ═══════════════════════════════════════════════════════════
+// MAIN RENDER
+// ═══════════════════════════════════════════════════════════
+function render(){
+  var TABS=[{id:"cal",label:"Kalendarz nadgodzin"},{id:"sum",label:"Podsumowanie"},{id:"db",label:"Baza pracownikow"}];
+  var syncIndicator=APP.syncing?el("span",{style:{display:"flex",alignItems:"center",gap:"6px",fontSize:"10px",color:"#94a3b8"}},el("span",{className:"spinner",style:{width:"12px",height:"12px",borderWidth:"2px"}})):"";
+  var header=el("div",{style:{background:HEAD,padding:"0 20px",display:"flex",alignItems:"center",justifyContent:"space-between",height:"50px",boxShadow:"0 2px 8px rgba(0,0,0,.25)",position:"sticky",top:0,zIndex:100}},
+    el("div",{style:{display:"flex",alignItems:"center",gap:"10px"}},
+      el("span",{style:{color:W,fontWeight:700,fontSize:"14px",letterSpacing:".5px"}},"Ewidencja Nadgodzin"),
+      syncIndicator
+    ),
+    el("div",{style:{display:"flex",gap:"4px"}},
+      TABS.map(function(t){var active=APP.tab===t.id;return el("button",{style:{padding:"6px 14px",background:active?ACC:"transparent",color:active?"#000":"#94a3b8",border:"1px solid "+(active?ACC:"#2d3a4e"),borderRadius:"5px",cursor:"pointer",fontSize:"11px",fontWeight:active?700:400},onClick:function(){APP.tab=t.id;render();}},t.label);})
+    )
+  );
+  var mainContent=APP.loading?loadingScreen():(
+    APP.tab==="cal"?calTab():APP.tab==="sum"?sumTab():dbTab()
+  );
+  var content=el("div",{style:{padding:"16px",maxWidth:"1700px",margin:"0 auto"}},
+    el("div",{style:{background:W,border:"1px solid "+BD,borderRadius:"8px",padding:"16px"}},mainContent)
+  );
+  var modal=null;
+  if(APP.modal){
+    var t=APP.modal.type;
+    if(t==="pin")modal=pinModal();
+    else if(t==="entry")modal=entryModal(APP.modal.emp,APP.modal.day,APP.modal.y,APP.modal.m);
+    else if(t==="editEmp")modal=editEmpModal(APP.modal.emp);
+    else if(t==="targetImport")modal=targetImportModal();
+    else if(t==="empImport")modal=empImportModal();
+  }
+  var root=document.getElementById("app");
+  root.innerHTML="";
+  var wrapper=el("div",{style:{minHeight:"100vh",background:BG}},header,content);
+  if(modal)wrapper.appendChild(modal);
+  root.appendChild(wrapper);
+}
+
+// ═══════════════════════════════════════════════════════════
+// BOOT
+// ═══════════════════════════════════════════════════════════
+render(); // show loading screen immediately
+loadAll(function(){
+  APP.loading=false;
+  render();
+});
+</script>
+</body>
+</html>
